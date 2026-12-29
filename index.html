@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>Simulador EXANI II</title>
+<meta name="claude:search" content="Simulador de práctica para el examen EXANI II en español. Se elige un módulo (redacción indirecta, premedicina, biología o ciencias de la salud), se contestan reactivos de tres opciones con explicación, se revisa el historial y se estudia el temario, con tablas de apuntes. Incluye un banco integrado de reactivos y funciona sin conexión a servicios de IA.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap">
+<style>
+/* Hoja de respuestas: burbujas A B C, un color por módulo, una columna */
+:root{--bg:#f3f5fa;--card:#fff;--ink:#17203a;--soft:#586283;--line:#d5daea;--acc:#3346c8;--on:#fff;--ok:#12734a;--okbg:#e2f4ea;--no:#b3261e;--nobg:#fdeae8;
+--ri:#3346c8;--pre:#a62a5c;--bio:#1c7350;--sal:#0d6c86;--d:'Bricolage Grotesque',system-ui,sans-serif;--t:'Atkinson Hyperlegible',system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1322;--card:#181e31;--ink:#e9ecf7;--soft:#a3abca;--line:#313a57;--acc:#97a4ff;--on:#0f1322;--ok:#62d6a0;--okbg:#10321f;--no:#ff9a92;--nobg:#3a1816;--ri:#97a4ff;--pre:#f08cb4;--bio:#6ad3a5;--sal:#62c6e0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1322;--card:#181e31;--ink:#e9ecf7;--soft:#a3abca;--line:#313a57;--acc:#97a4ff;--on:#0f1322;--ok:#62d6a0;--okbg:#10321f;--no:#ff9a92;--nobg:#3a1816;--ri:#97a4ff;--pre:#f08cb4;--bio:#6ad3a5;--sal:#62c6e0;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 var(--t)}
+.wrap{max-width:760px;margin:0 auto;padding-block:16px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--d);line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:2rem;font-weight:800}h2{font-size:1.5rem}h3{font-size:1.1rem}
+p{margin:0}
+.col{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{justify-content:space-between}
+.soft{color:var(--soft);font-size:.92rem}
+button{font:700 .95rem var(--t);color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--on)}
+button[aria-pressed="true"]{border-color:var(--acc);color:var(--acc)}
+button:disabled{opacity:.6;cursor:default}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.mods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:560px){.mods{grid-template-columns:minmax(0,1fr)}}
+.mod{border-top:7px solid var(--acc);display:flex;flex-direction:column;gap:10px}
+.mod .row{margin-top:auto}
+.bub{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--acc);color:var(--acc);font:700 .9rem var(--t)}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;width:100%;font-weight:400;font-size:1rem;padding:13px}
+.opt span:last-child{min-width:0;white-space:pre-line;overflow-wrap:anywhere}
+.opt:disabled{opacity:1}
+.opt.ok{border-color:var(--ok);background:var(--okbg)}.opt.ok .bub{background:var(--ok);border-color:var(--ok);color:var(--card)}
+.opt.no{border-color:var(--no);background:var(--nobg)}.opt.no .bub{background:var(--no);border-color:var(--no);color:var(--card)}
+.enun{white-space:pre-line;overflow-wrap:anywhere}
+.texto{border-left:0;background:var(--bg);border-radius:10px;padding:12px 14px}
+.fb{border:2px solid var(--ok)}.fb.mal{border-color:var(--no)}
+.fb h3.b{color:var(--ok)}.fb.mal h3.b{color:var(--no)}
+.dots{display:flex;flex-wrap:wrap;gap:4px}.dots i{width:13px;height:13px;border-radius:50%;border:1.5px solid var(--line)}
+.dots i.ok{background:var(--ok);border-color:var(--ok)}.dots i.no{background:var(--no);border-color:var(--no)}.dots i.cur{border-color:var(--acc);border-width:3px}
+.bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.tag{font:700 .75rem var(--t);border-radius:20px;padding:3px 9px;border:1.5px solid currentColor}
+.tag.inc{color:var(--no)}.tag.com{color:var(--ok)}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+summary{cursor:pointer;font-weight:700}
+details>div{margin-top:10px}
+.lesson h4{margin:14px 0 4px;font-family:var(--d)}.lesson ul{margin:4px 0;padding-left:20px}.lesson p{margin:6px 0}
+.note{border:1.5px solid var(--no);background:var(--nobg);border-radius:12px;padding:12px 14px}
+input{font:1rem var(--t);color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;flex:1;min-width:0}
+a{color:var(--acc);font-weight:700}
+.gate{max-width:420px;width:100%;margin:8vh auto 0}.err{color:var(--no);min-height:1.5em}
+.foot{border-top:1px solid var(--line);padding-top:16px}
+.mat h4{margin:6px 0;font-family:var(--d)}.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.85rem;line-height:1.4}
+th,td{border:1px solid var(--line);padding:7px 8px;text-align:left;vertical-align:top}
+th{background:var(--bg)}
+@media (max-width:640px){thead{display:none}table,tbody,tr,td{display:block;width:100%}tr{border:1.5px solid var(--line);border-radius:10px;margin-bottom:10px;padding:6px 10px}td{border:0;padding:3px 0}td::before{content:attr(data-l) ": ";font-weight:700;color:var(--soft)}td:first-child{font-weight:700;font-size:1rem}td:first-child::before{content:""}}
+</style>
+<div class="wrap col" id="app"><p class="soft">Cargando el simulador…</p></div>
+<script>
+"use strict";
+/* ---------- Temario oficial (Ceneval) ---------- */
+const T=(id,sec,name,weight,study,formats)=>({id,sec,name,weight,study,formats});
+const RI_EST="Estudio",RI_PS="Participación social";
+const SCI=["pregunta directa de definición o función","caso corto de una o dos líneas y se pide identificar el concepto","completar el enunciado con uno o dos espacios en blanco","relacionar dos columnas numeradas y con letras (opciones tipo 1a, 2c, 3b)","¿cuál de los siguientes...? aplicando el concepto a un ejemplo nuevo"];
+const MODS={
+ri:{name:"Redacción indirecta",color:"--ri",real:"30 reactivos en el examen: 15 de Estudio y 15 de Participación social.",topics:[
+T("graf",RI_EST,"Grafías",4,"Uso de b/v, c/s/z/x/sc/cc, g/j, ll/y y h. Homófonos.",["completar 3 o 4 grafías faltantes marcadas con _ y opciones tipo «c – s – z»","elegir la oración escrita correctamente, con errores ortográficos en las otras dos","completar el enunciado con las palabras bien escritas"]),
+T("acen",RI_EST,"Acentuación",3,"Agudas, graves, esdrújulas, hiatos, tilde diacrítica (él/el, mí/mi, dé/de, sí/si, más/mas, qué/que).",["elija la oración acentuada correctamente (tres versiones de la misma oración)","completar con las formas con o sin tilde diacrítica"]),
+T("punt",RI_PS,"Puntuación",3,"Coma (vocativo, enumeración, incisos), punto y coma, dos puntos, puntos suspensivos, signos de interrogación y exclamación, paréntesis y siglas.",["elija la oración puntuada correctamente","elegir la versión del mismo fragmento con la puntuación correcta"]),
+T("conc",RI_EST,"Concordancia nominal y verbal",4,"Sujeto y verbo en número y persona; adjetivo compartido por dos sustantivos; sustantivos colectivos; «uno de los que»; ordinales (vigesimoprimera, no veintiunava).",["elija la oración que presenta la relación correcta entre las palabras","completar artículos, pronombres o verbos","elegir la oración con el ordinal o número bien escrito"]),
+T("gram",RI_EST,"Cohesión gramatical",3,"Pronombres lo, la, le, les; éste/este según norma actual; del/al/de él; referentes claros.",["completar con los pronombres correctos (opciones tipo «la – lo – le»)","elegir la oración sin ambigüedad de referente"]),
+T("lex",RI_PS,"Cohesión léxico-semántica",5,"Sinónimos y antónimos en contexto, precisión léxica, pleonasmos y redundancias.",["significado equivalente a la palabra en **negritas**","significado opuesto a la palabra en **negritas**","señalar las palabras que comparten significado u oponen significado en el texto","completar el enunciado con las palabras de sentido preciso","identificar el enunciado redundante"]),
+T("text",RI_PS,"Cohesión textual",4,"Conectores y marcadores: causa, consecuencia, contraste, concesión, adición, conclusión (sin embargo, por lo tanto, más bien, puesto que).",["completar con el conector que da sentido","identificar la oración que rompe la coherencia del párrafo","ordenar fragmentos para formar un párrafo"]),
+T("pro",RI_EST,"Prólogo",2,"Texto que presenta una obra: qué contiene, cómo se organizó y por qué leerla. Registro formal.",["situación comunicativa: alguien va a escribir un prólogo; elegir entre tres fragmentos el adecuado"]),
+T("ens",RI_EST,"Ensayo",2,"Exposición argumentada de una postura sobre un tema, con registro formal.",["situación comunicativa: elegir el fragmento adecuado para un ensayo académico","sustituir una expresión coloquial por la formal"]),
+T("res",RI_EST,"Reseña",2,"Describe y valora una obra con argumentos, sin lenguaje coloquial.",["situación comunicativa: un estudiante entrega una reseña; elegir la versión apropiada"]),
+T("opi",RI_PS,"Artículo de opinión",2,"Postura personal argumentada sobre un tema de actualidad.",["situación comunicativa: elegir el fragmento propio de un artículo de opinión"]),
+T("cro",RI_PS,"Crónica",2,"Narración de hechos reales en orden temporal, con detalles y mirada del cronista.",["situación comunicativa: elegir el fragmento propio de una crónica"]),
+T("not",RI_PS,"Noticia",2,"Informa qué, quién, cuándo, dónde, cómo y por qué, de forma objetiva.",["situación comunicativa: elegir el fragmento propio de una noticia"])]},
+pre:{name:"Premedicina",color:"--pre",real:"48 reactivos en el examen: Salud pública 10, Anatomía y fisiología 18, Biología celular y microbiología 10, Bioquímica y biología molecular 10.",topics:[
+T("salud","Salud pública y medicina comunitaria","Concepto de salud y enfermedad",2,"Definición de la OMS, determinantes de la salud.",SCI),
+T("tri","Salud pública y medicina comunitaria","Tríada ecológica",3,"Agente (físico, químico, biológico), huésped y ambiente; infectividad, patogenicidad y virulencia.",SCI),
+T("hist","Salud pública y medicina comunitaria","Historia natural de la enfermedad",3,"Periodo prepatogénico y patogénico; prevención primaria, secundaria y terciaria.",SCI),
+T("sig","Salud pública y medicina comunitaria","Signos y síntomas",2,"Diferencia entre signo y síntoma, signos vitales normales, términos médicos.",SCI),
+T("niv","Anatomía y fisiología","Niveles de organización y divisiones anatómicas",2,"Célula, tejido, órgano, sistema; planos, posiciones y cavidades.",SCI),
+T("nerv","Anatomía y fisiología","Sistema nervioso",3,"Neurona, sinapsis, sistema central y periférico, autónomo simpático y parasimpático.",SCI),
+T("endo","Anatomía y fisiología","Sistema endócrino y aparato digestivo",3,"Glándulas y hormonas; órganos digestivos, enzimas y absorción.",SCI),
+T("inm","Anatomía y fisiología","Sistemas inmunológico y linfático",2,"Linfocitos B y T, anticuerpos, inmunidad innata y adaptativa, órganos linfoides.",SCI),
+T("teg","Anatomía y fisiología","Sistemas tegumentario y musculoesquelético",2,"Capas de la piel, tipos de músculo, huesos y articulaciones.",SCI),
+T("card","Anatomía y fisiología","Aparatos cardiovascular y respiratorio",3,"Corazón, circulación mayor y menor, intercambio gaseoso, mecánica ventilatoria.",SCI),
+T("uri","Anatomía y fisiología","Aparatos urinario y reproductor",3,"Nefrona, filtración y reabsorción; órganos reproductores y ciclo menstrual.",SCI),
+T("org","Biología celular y microbiología","Organelos celulares",2,"Función de cada organelo; procarionte y eucarionte.",SCI),
+T("met","Biología celular y microbiología","Metabolismo y respiración celular",3,"Glucólisis, ciclo de Krebs, cadena respiratoria, fermentación.",SCI),
+T("gen","Biología celular y microbiología","Genética y herencia",3,"Mendel, cuadros de Punnett, ciclo celular, alteraciones cromosómicas.",SCI.concat("problema corto de cruza genética con porcentajes")),
+T("micro","Biología celular y microbiología","Microbiología y parasitología médica",2,"Bacterias, virus, hongos, protozoos y helmintos; transmisión y enfermedades.",SCI),
+T("memb","Bioquímica y biología molecular","Transporte membranal",3,"Difusión, ósmosis, soluciones hipo, iso e hipertónicas, transporte activo.",SCI),
+T("biom","Bioquímica y biología molecular","Biomoléculas",4,"Carbohidratos, lípidos, proteínas, enzimas y ácidos nucleicos.",SCI),
+T("farm","Bioquímica y biología molecular","Farmacología",3,"Farmacocinética (absorción, distribución, metabolismo, excreción), agonistas y antagonistas, grupos de fármacos.",SCI)]},
+bio:{name:"Biología",color:"--bio",real:"24 reactivos en el examen: 12 de La célula y 12 de Biodiversidad.",topics:[
+T("teo","La célula","Teoría celular y aportaciones científicas",2,"Hooke, Leeuwenhoek, Schleiden, Schwann, Virchow; endosimbiosis.",SCI),
+T("tipo","La célula","Tipos de célula y organelos",3,"Procarionte, eucarionte animal y vegetal; función de los organelos.",SCI),
+T("meta","La célula","Procesos metabólicos, respiración y fotosíntesis",3,"Anabolismo y catabolismo; reactivos y productos de respiración, fermentación y fotosíntesis.",SCI),
+T("adn","La célula","ADN, ARN y ácidos nucleicos",2,"Estructura, replicación, transcripción y traducción.",SCI),
+T("her","La célula","Herencia mendeliana y no mendeliana",2,"Dominancia, codominancia, dominancia incompleta, ligada al sexo.",SCI.concat("problema corto de cruza genética")),
+T("ing","La célula","Ingeniería genética, mutaciones y ciclo celular",3,"ADN recombinante, PCR, clonación; tipos de mutación; mitosis y meiosis.",SCI),
+T("evo","Biodiversidad","Estudio de la biodiversidad y evolución",3,"Taxonomía, técnicas de muestreo, selección natural, deriva, mutación, flujo génico.",SCI),
+T("eco","Biodiversidad","Ecosistemas de México e impacto humano",3,"Selvas, bosques, desiertos, manglares, arrecifes; deforestación, especies invasoras.",SCI),
+T("rel","Biodiversidad","Relaciones interespecíficas y servicios ambientales",2,"Mutualismo, comensalismo, parasitismo, competencia, depredación; servicios ambientales.",SCI),
+T("plan","Biodiversidad","Plantas y hongos",2,"Raíz, tallo, hoja, estomas, flor; micelio, hifas y esporas.",SCI),
+T("ani","Biodiversidad","Animales, reproducción y adaptaciones",3,"Estructuras respiratorias y otras según el animal; reproducción sexual y asexual; adaptaciones.",SCI)]},
+sal:{name:"Ciencias de la salud",color:"--sal",real:"24 reactivos en el examen: 11 de Salud-enfermedad y 13 de Morfofisiología.",topics:[
+T("term","Proceso salud-enfermedad","Terminología de ciencias de la salud",3,"Prefijos y sufijos (gastro-, bradi-, taqui-, -itis, -rragia, -algia).",SCI),
+T("tri","Proceso salud-enfermedad","Tríada ecológica",2,"Agente, huésped y ambiente.",SCI),
+T("hist","Proceso salud-enfermedad","Historia natural y prevención",3,"Etapas de la enfermedad, propagación y niveles de prevención.",SCI),
+T("ries","Proceso salud-enfermedad","Conductas de riesgo y emergencias",3,"Adicciones, trastornos alimentarios, accidentes, riesgos ergonómicos y primeros auxilios básicos.",SCI),
+T("anat","Morfofisiología","Sistemas de referencia anatómica",3,"Planos, ejes, posiciones y términos de dirección.",SCI),
+T("mus","Morfofisiología","Piel y sistema músculo-esquelético",2,"Capas de la piel, huesos, músculos, articulaciones.",SCI),
+T("ner","Morfofisiología","Sistema nervioso",2,"Estructura y funciones básicas.",SCI),
+T("car","Morfofisiología","Sistemas cardiovascular y respiratorio",2,"Circulación, corazón, pulmones e intercambio de gases.",SCI),
+T("dig","Morfofisiología","Sistema digestivo",2,"Órganos, enzimas y absorción.",SCI),
+T("uro","Morfofisiología","Sistemas urinario y reproductor",2,"Riñón y vías urinarias; órganos reproductores.",SCI)]}
+};
+
+/* ---------- Material de apuntes (filas separadas por salto de línea, columnas por |) ---------- */
+const MAT={
+eco:{title:"Ecosistemas de México",cols:["Ecosistema","Descripción","Flora y fauna","Amenazas","Servicios ambientales"],rows:`Matorral|Vegetación de regiones áridas y semiáridas con lluvias escasas. **Predominan arbustos**, con cactus y plantas que almacenan agua.|Flora: gobernadora, mezquites, nopales, magueyes. Fauna: liebres, coyotes, correcaminos, borregos cimarrones en ciertas regiones.|Sobrepastoreo, desmontes, extracción excesiva de plantas, cacería, erosión.|Abastecimiento: alimentos, fibras, combustibles, plantas medicinales. Regulación: polinización, control biológico. Apoyo: hábitat y refugio. Culturales: educación, investigación, paisaje.
+Pastizal|Terreno abierto donde **dominan pastos o gramíneas**, con pocos árboles y arbustos. Destaca en las llanuras del norte.|Flora: zacate navajita y otros pastos. Fauna: perritos llaneros, berrendos, bisontes, tecolotes llaneros.|Sobrepastoreo, mal manejo ganadero, conversión a cultivos, erosión.|Abastecimiento: alimento para ganado, fibras, combustibles. Regulación: captura de carbono, clima, polinización, recarga de acuíferos. Culturales: recreación.
+Manglar|Humedal costero tropical y subtropical. **Mangles tolerantes a la sal en terrenos inundables**; sus raíces dan refugio.|Flora: mangle rojo, negro, blanco y botoncillo. Fauna: peces juveniles, camarones, cangrejos, aves acuáticas.|Tala, remoción de vegetación, expansión agrícola, ganadera, acuícola y turística, cambio climático.|Abastecimiento: pesca y leña. Regulación: protección contra huracanes e inundaciones, control de erosión, filtración del agua. Apoyo: crianza de peces y crustáceos. Culturales: recreación y paisaje.
+Dunas costeras|**Montículos de arena formados por el viento** junto a la costa. Su vegetación tolera salinidad y fija la arena.|Flora: riñonina, verdolaga de playa, pastos y arbustos costeros. Fauna: insectos, lagartijas, aves costeras.|Construcciones turísticas y urbanas, agricultura, ganadería, eliminación de dunas.|Regulación: reducen la fuerza del viento, retienen arena, protegen contra tormentas, filtran agua al subsuelo.
+Playas de arena y rocosas|Franja entre tierra y mar sometida al **oleaje y las mareas**. Las rocosas pueden tener pozas de marea.|Flora: algas en rocas; vegetación escasa en la arena. Fauna: cangrejos, moluscos, aves costeras, tortugas que anidan.|Urbanización, minería, rellenos, contaminación, pérdida de hábitat.|Abastecimiento: arena, roca, minerales. Regulación: protección costera. Apoyo: anidación y reproducción. Culturales: recreación y belleza.
+Islas|**Porciones de tierra rodeadas de agua.** El aislamiento favorece especies endémicas.|Flora: de cactáceas y arbustos a árboles. Fauna: aves marinas, reptiles, pequeños mamíferos.|Especies introducidas, ocupación humana, destrucción del hábitat, cambio climático.|Abastecimiento: peces y mariscos. Culturales: turismo, recreación, paisaje.
+Praderas de pastos marinos|**Fondos costeros poco profundos cubiertos por plantas con raíz, hoja y flor.** Necesitan luz; no son macroalgas.|Flora: pasto tortuga, pasto manatí, Zostera. Fauna: peces juveniles, camarones, moluscos, tortugas verdes.|Dragado, pesca de arrastre, contaminación, exceso de nutrientes, turbidez, rellenos.|Abastecimiento: pesca y materiales vegetales. Regulación: contra oleaje y erosión. Apoyo: materia orgánica, nutrientes, hábitat.
+Arrecifes|Estructuras marinas con muchas especies. **Los coralinos los construyen corales con esqueletos calcáreos**; los corales son animales.|Flora: algas y microalgas. Fauna: corales, peces arrecifales, esponjas, anémonas, moluscos, crustáceos.|Extracción, turismo no regulado, dragado, contaminación, sedimentación, calentamiento del mar.|Abastecimiento: pesca. Regulación: disminuyen oleaje, protegen contra tormentas. Apoyo: crianza y refugio.
+Bosque de macroalgas|Bosque submarino de **grandes algas pardas sujetas a rocas**, en aguas frías (Pacífico de Baja California). Sin flores ni raíces verdaderas.|Productores: algas pardas gigantes. Fauna: abulones, langostas, erizos, peces, pepinos de mar.|Tormentas, exceso de herbívoros, calentamiento del agua, fenómeno de El Niño.|Abastecimiento: alginatos y pesca. Regulación: reducen oleaje, fijan carbono. Apoyo: materia orgánica y hábitat.
+Ambiente pelágico|**Columna de agua marina sobre el fondo**, donde los organismos flotan o nadan.|Productores: fitoplancton (diatomeas, dinoflagelados). Fauna: zooplancton, atunes, sardinas, tiburones, delfines, ballenas, calamares.|Sobrepesca, aguas residuales, plásticos, cambio climático.|Abastecimiento: pesca y productos farmacéuticos. Regulación: oxígeno, captura de carbono, clima. Apoyo: ciclos de nutrientes. Culturales: turismo.
+Ríos y lagos|Ecosistemas acuáticos continentales. **Ríos: agua corriente, lóticos. Lagos: agua con poco movimiento, lénticos.**|Flora: tules, juncos, nenúfares; ahuehuetes y sauces en riberas. Fauna: peces de agua dulce, ranas, tortugas, nutrias, aves.|Contaminación, presas, alteración de caudales, deforestación, especies invasoras.|Abastecimiento: agua, alimentos, fibras. Regulación: hidrológica, control de inundaciones. Apoyo: biodiversidad, nutrientes. Culturales: recreación y educación.
+Ecosistema urbano|Dominado por **poblaciones humanas densas e infraestructura**; el asfalto favorece islas de calor.|Flora: fresnos, colorines, jacarandas. Fauna: humanos, animales domésticos, palomas, gorriones.|Expansión urbana, pérdida de áreas verdes, contaminación, especies introducidas.|Con áreas verdes: regulan temperatura, escorrentía y aire; refugio para biodiversidad.
+Bosque templado|Montañas de clima templado a frío. **Predominan pinos y encinos.**|Flora: pinos, encinos, oyameles. Fauna: venados, ardillas, pumas, víbora de cascabel; mariposa monarca en oyameles.|Tala, incendios, cambio de uso de suelo, pastoreo, tráfico de fauna.|Abastecimiento: madera. Regulación: captura de carbono, recarga de acuíferos, control de erosión. Apoyo: hábitat.
+Bosque nublado (mesófilo de montaña)|**Neblina frecuente, lluvias abundantes y humedad elevada.** Abundan helechos y plantas sobre los árboles.|Flora: liquidámbar, magnolias, helechos arborescentes, orquídeas, bromelias. Fauna: ranas, salamandras, quetzales, pavones.|Tala, incendios, expansión agrícola y ganadera, urbanización, caminos.|Abastecimiento: alimentos, madera, fibras. Regulación: captura de agua y carbono, filtración, clima. Apoyo: biodiversidad. Culturales: paisaje.
+Selva húmeda|Cálida, lluvias abundantes, sureste. **Árboles muy altos, densa y verde todo el año**, en varios niveles.|Flora: caoba, ceiba, chicozapote, lianas. Fauna: monos aullador y araña, jaguar, tapir, tucán.|Deforestación, expansión agrícola y ganadera, tráfico de especies, cambio climático.|Abastecimiento: madera, alimentos, miel. Regulación: clima, erosión, plagas, polinización. Apoyo: suelos y nutrientes.
+Selva seca|Cálida con sequía prolongada. **La mayoría de los árboles tira las hojas en la sequía.**|Flora: copales, pochotes, cazahuates. Fauna: iguanas, armadillos, venados, chachalacas.|Deforestación, agricultura, ganadería, turismo, fragmentación, cambio climático.|Abastecimiento: madera, leña. Regulación: carbono, suelos, clima. Apoyo: nutrientes, parientes silvestres de maíz, frijol y calabaza.`},
+nutri:{title:"Tipos de nutrición",cols:["Tipo","Cómo se alimenta","Ejemplo"],rows:`Autótrofa|Fabrica su propio alimento a partir de materia inorgánica.|Plantas
+Heterótrofa holozoica|Ingiere el alimento y lo digiere en su interior.|Animales como perros y gatos
+Heterótrofa parásita|Obtiene nutrientes de un hospedero vivo y le causa daño.|Pulga
+Heterótrofa saprófita|Se alimenta de materia orgánica en descomposición.|Hongos`},
+farm:{title:"Grupos farmacológicos",cols:["Grupo","Función"],rows:`Analgésicos|Disminuyen o eliminan el dolor.
+Antipiréticos|Reducen la fiebre actuando en el centro regulador de temperatura.
+Antiinflamatorios|Disminuyen inflamación y dolor; inhiben la síntesis de prostaglandinas.
+Antibióticos|Combaten infecciones por bacterias.
+Antivirales|Tratan infecciones virales inhibiendo su replicación.
+Antifúngicos|Eliminan o frenan hongos.
+Antiparasitarios|Eliminan protozoarios, helmintos o ectoparásitos.
+Antihistamínicos|Bloquean la histamina y disminuyen la alergia.
+Broncodilatadores|Relajan el músculo de los bronquios.
+Antitusígenos|Suprimen el reflejo de la tos.
+Expectorantes|Facilitan expulsar flemas.
+Antidiarreicos|Controlan la diarrea.
+Laxantes|Facilitan la evacuación en el estreñimiento.
+Antiácidos|Neutralizan el ácido del estómago.
+Antieméticos|Previenen náuseas y vómito.
+Antiespasmódicos|Reducen contracciones del músculo liso.
+Antihipertensivos|Bajan la presión arterial elevada.
+Diuréticos|Aumentan la eliminación de agua y sales por la orina.
+Anticoagulantes|Evitan la formación de coágulos.
+Antiagregantes plaquetarios|Impiden que las plaquetas formen trombos.
+Hipoglucemiantes|Reducen la glucosa en sangre.
+Insulina|Hormona que mete glucosa a las células y baja el azúcar en sangre.
+Corticoesteroides|Potente efecto antiinflamatorio e inmunosupresor.
+Sedantes|Disminuyen la actividad nerviosa; relajan.
+Hipnóticos|Inducen el sueño.
+Ansiolíticos|Reducen la ansiedad.
+Antidepresivos|Tratan trastornos depresivos.
+Antipsicóticos|Tratan trastornos como la esquizofrenia.
+Anticonvulsivos|Previenen o controlan convulsiones.
+Anestésicos|Quitan la sensibilidad o la conciencia en procedimientos.
+Inmunosupresores|Disminuyen la actividad inmunológica.
+Vacunas|Estimulan al sistema inmune para prevenir infecciones.`},
+tec:{title:"Técnicas de ingeniería genética",cols:["Técnica","Descripción","Aplicaciones"],rows:`Extracción y purificación de ADN|Romper células y separar el ADN.|Paso previo de las demás técnicas.
+Electroforesis en gel|Separa ADN, ARN o proteínas por tamaño y carga.|Confirmar PCR, análisis genético y forense.
+PCR|Amplifica secuencias específicas de ADN.|Diagnóstico, investigación, forense.
+Secuenciación de ADN|Determina el orden de nucleótidos.|Diagnóstico genético.
+ADN recombinante|Combina ADN de distintos organismos.|Insulina, vacunas, agricultura.
+Clonación de ADN|Copias idénticas de un gen u organismo.|Investigación, medicina.
+Células madre|Regeneran tejidos.|Medicina regenerativa.
+Terapia génica|Reemplaza genes defectuosos por funcionales.|Enfermedades genéticas y cáncer.`},
+apl:{title:"Aplicaciones de la biotecnología",cols:["Categoría","Aplicación","Explicación"],rows:`Medicina|Medicamentos|Bacterias modificadas producen medicinas como la insulina.
+Medicina|Vacunas|Vacunas modernas usando genes seguros.
+Medicina|Diagnósticos|Detectar enfermedades con PCR o análisis de ADN.
+Medicina|Células madre|Regenerar tejidos dañados.
+Medicina|Terapia génica|Corregir genes defectuosos.
+Alimentos y agricultura|Plantas transgénicas|Plantas modificadas para crecer mejor.
+Alimentos y agricultura|Resistencia a plagas|Plantas que no se dañan con insectos.
+Alimentos y agricultura|Alimentos enriquecidos|Más vitaminas, como el arroz con vitamina A.
+Animales|Crecimiento rápido|Peces o animales que crecen más en menos tiempo.
+Animales|Más resistentes|Menos enfermedades en peces o ganado.
+Industria|Enzimas industriales|Para detergentes o alimentos.
+Industria|Biocombustibles|Microorganismos producen combustible.
+Industria|Biorremediación|Bacterias que limpian contaminación.
+Forense|Huella genética|Identificar personas (criminalística y paternidad).`},
+mit:{title:"Mitosis y meiosis",cols:["Etapa","Qué pasa","División"],note:"La interfase es la preparación previa: en sentido estricto no forma parte de la mitosis.",rows:`Interfase (previa)|La célula crece, duplica su ADN y se prepara.|Antes de dividirse
+Profase|Los cromosomas se condensan y desaparece la envoltura nuclear.|Mitosis
+Metafase|Los cromosomas se alinean en el centro.|Mitosis
+Anafase|Las cromátidas hermanas se separan hacia polos opuestos.|Mitosis
+Telofase|Se forman dos núcleos; la citocinesis da 2 células idénticas (2n → 2n).|Mitosis
+Profase I|Los homólogos se emparejan y puede haber entrecruzamiento.|Meiosis I (reduccional)
+Metafase I|Los pares de homólogos se alinean en el centro.|Meiosis I
+Anafase I|Se separan los cromosomas homólogos.|Meiosis I
+Telofase I|Dos células con n cromosomas, aún con cromátidas hermanas.|Meiosis I
+Profase II|Se forma el huso y los cromosomas se condensan.|Meiosis II (ecuacional)
+Metafase II|Los cromosomas se alinean en el centro de cada célula.|Meiosis II
+Anafase II|Se separan las cromátidas hermanas.|Meiosis II
+Telofase II|4 células diferentes entre sí, con la mitad de cromosomas (n).|Meiosis II
+Resumen mitosis|Células somáticas: crecimiento, reparación y reemplazo. 2 células idénticas.|Mitosis
+Resumen meiosis|Gónadas: gametos y variabilidad genética. 4 células distintas.|Meiosis`},
+prot:{title:"Proteínas y su función",cols:["Tipo","Proteína","Función principal"],note:"De las globulinas, los anticuerpos son específicamente las gammaglobulinas (inmunoglobulinas).",rows:`Estructural|Colágeno|Soporte de huesos, piel, articulaciones, dientes y vasos.
+Estructural|Elastina|Elasticidad: los tejidos se estiran y regresan a su forma.
+Estructural|Queratina|Rigidez y barrera en epidermis, cabello y uñas.
+Contráctil|Miosina|Con la actina produce la contracción muscular.
+Contráctil|Actina|Forma los filamentos finos del músculo.
+Transporte|Hemoglobina|Lleva oxígeno a los tejidos y parte del CO2 a los pulmones.
+Transporte|Albúmina|Presión osmótica de la sangre; transporta fármacos, hormonas y nutrientes.
+Transporte y almacenamiento|Ferritina|Almacena hierro en las células y lo libera cuando se necesita.
+Enzimática|Amilasa, lipasa, lactasa, ureasa|Catalizan reacciones.
+Defensa|Globulinas (inmunoglobulinas)|Anticuerpos.
+Defensa|Fibrina|Red que forma el coágulo.
+Hormonal|Insulina|Controla la glucosa en sangre.
+Hormonal|Oxitocina|Contracción uterina y salida de leche.
+Almacenamiento|Caseína|Almacena calcio y fosfatos.
+Regulatoria|Histonas|Organizan el ADN en cromosomas y regulan su expresión.
+Péptidos de señalización|Encefalina|Relajación y menos dolor.
+Péptidos de señalización|Endorfina|Placer y bienestar; analgésico natural.`},
+horm:{title:"Glándulas y hormonas",cols:["Glándula o tejido","Hormona","Función"],rows:`Hipotálamo|GHRH|Libera hormona del crecimiento.
+Hipotálamo|Dopamina (inhibidor de prolactina)|Frena la prolactina.
+Hipotálamo|TRH|Libera TSH.
+Hipotálamo|CRH|Libera ACTH.
+Hipotálamo|GnRH|Libera FSH y LH.
+Adenohipófisis|GH (crecimiento)|Crecimiento y síntesis de proteínas.
+Adenohipófisis|TSH|Estimula T3 y T4 en la tiroides.
+Adenohipófisis|LH|Ovulación, cuerpo lúteo y producción de testosterona.
+Adenohipófisis|FSH|Espermatozoides y folículos ováricos.
+Adenohipófisis|Prolactina|Desarrollo mamario y producción de leche.
+Adenohipófisis|ACTH (corticotropina)|Estimula la corteza suprarrenal (cortisol).
+Neurohipófisis|ADH (vasopresina)|Reabsorbe agua en riñón y sube la presión.
+Neurohipófisis|Oxitocina|Contracciones uterinas y eyección de leche.
+Pineal|Melatonina|Sueño y ritmos circadianos.
+Tiroides|T4 (tiroxina) y T3|Aumentan el metabolismo.
+Tiroides|Calcitonina|Baja el calcio en sangre: lo deposita en hueso.
+Paratiroides|PTH|Sube el calcio en sangre.
+Timo|Timosina|Maduración de células inmunes.
+Corteza suprarrenal|Cortisol|Metabolismo, estrés, antiinflamatorio.
+Corteza suprarrenal|Aldosterona|Reabsorbe sodio y agua; elimina potasio.
+Médula suprarrenal|Adrenalina|Alerta ante el estrés.
+Médula suprarrenal|Noradrenalina|Sube la presión y la alerta.
+Páncreas (células beta)|Insulina|Baja la glucosa en sangre.
+Páncreas (células alfa)|Glucagón|Sube la glucosa liberándola del hígado.
+Estómago e hipotálamo|Grelina|Hambre.
+Tejido adiposo|Leptina|Saciedad.
+Riñón|Eritropoyetina|Produce glóbulos rojos en la médula ósea.
+Riñón|Calcitriol|Forma activa de la vitamina D; regula el calcio.
+Testículos|Testosterona|Caracteres sexuales masculinos y espermatozoides.
+Ovarios|Estrógenos|Desarrollo del aparato reproductor femenino y caracteres secundarios.
+Ovarios|Progesterona|Prepara el útero y mantiene el embarazo.`},
+vit:{title:"Vitaminas",cols:["Vitamina","Funciones","Fuentes","Si falta"],note:"Liposolubles: A, D, E y K. Hidrosolubles: C y complejo B. El libro de la foto liga los defectos de nacimiento a la falta de «biotina» en la fila del ácido fólico; aquí va corregido: es falta de ácido fólico (defectos del tubo neural).",rows:`A (retinol), liposoluble|Pigmento visual, piel y epitelios, dientes, huesos, colágeno.|Vegetales verdes, amarillos y rojos; hígado; lácteos fortificados.|Ceguera nocturna o permanente, más infecciones.
+D (calciferol), liposoluble|Absorción de calcio y fósforo, mineralización ósea.|Aceite de hígado de bacalao, huevo, lácteos fortificados.|Raquitismo en niños, deterioro óseo.
+E (tocoferol), liposoluble|Antioxidante; ayuda a formar glóbulos rojos y a dilatar vasos.|Nueces, granos enteros, hojas verdes, aceites vegetales.|Daño neurológico.
+K (filoquinona, naftoquinona; menadiona sintética), liposoluble|Factores de coagulación.|Vegetales de hoja, bacterias intestinales.|Sangrado, hemorragias.
+C (ácido ascórbico)|Colágeno, vasos, cartílago, dientes, defensas, antioxidante.|Cítricos, jitomate, hojas verdes.|Escorbuto.
+B1 (tiamina)|Energía (glucosa), músculos y nervios.|Carne, cereales, chícharo, soya, pescado.|Beriberi.
+B2 (riboflavina)|Coenzimas de energía; anticuerpos y glóbulos rojos.|Mariscos, lácteos, huevo.|Grietas en labios y boca, sensibilidad a la luz.
+B3 (niacina)|Coenzimas de energía.|Carne, pescado, hojas verdes.|Pelagra.
+B5 (ácido pantoténico)|Coenzima A; hormonas; metabolismo de azúcares, grasas y proteínas.|Carne, granos enteros, leguminosas, huevo.|Cansancio, alteraciones del sueño y coordinación.
+B6 (piridoxina)|Aminoácidos, hemoglobina, neurotransmisores, mielina, anticuerpos.|Carne, granos, jitomate, papa.|Irritabilidad, convulsiones, problemas de piel.
+B7 (biotina)|Aminoácidos, respiración celular, ADN, proliferación celular.|Leguminosas, vegetales, carne, bacterias intestinales.|Cansancio, depresión, náusea, problemas de piel.
+B9 (ácido fólico)|Síntesis de ADN, glóbulos rojos y blancos, tubo neural.|Hojas verdes, carne, granos, huevo.|Anemia, defectos del tubo neural en el bebé.
+B12 (cobalamina)|Glóbulos rojos y su maduración, ácidos nucleicos.|Carne, huevo, lácteos.|Anemia, alteraciones neurológicas.`},
+hongos:{title:"Estructuras de los hongos",cols:["Estructura","Qué es"],note:"Los hongos no tienen raíces: lo que parece raíz bajo una seta es el micelio.",rows:`Levaduras|Hongos unicelulares, con frecuencia en gemación.
+Hifa|Filamento del hongo; contiene núcleos, mitocondrias, Golgi, retículo, ribosomas, vacuolas, vesículas y cuerpos lipídicos.
+Hifas con septos|Divididas por paredes (septos) con un poro septal.
+Hifas sin septos|Continuas, sin divisiones (cenocíticas).
+Cuerpo de Woronin|Tapa el poro septal cuando la hifa se daña.
+Micelio|Conjunto de hifas.
+Pseudoparénquima y prosénquima|Tejidos falsos de hifas: compacto y de aspecto celular el primero; laxo el segundo.
+Rizoides|Fijan el hongo y absorben nutrientes.
+Rizomorfo|Cordón de hifas agrupadas.
+Apresorio|Se adhiere a la superficie del hospedero.
+Haustorio|Penetra la célula del hospedero para absorber nutrientes.`},
+iny:{title:"Vías de inyección",cols:["Vía","Ángulo","Dónde llega"],rows:`Intramuscular|90°|Músculo
+Subcutánea|45°|Tejido subcutáneo
+Intravenosa|25°|Vena
+Intradérmica|10° a 15°|Dermis`}
+};
+const matRows=id=>MAT[id].rows.split("\n").map(r=>r.split("|"));
+const matText=id=>MAT[id].title+" ("+MAT[id].cols.join(" | ")+")\n"+matRows(id).map(r=>r.join(" | ")).join("\n").replace(/\*\*/g,"")+(MAT[id].note?"\nNota: "+MAT[id].note:"");
+const addT=(id,name,study,mat)=>MODS.bio.topics.push(Object.assign(T(id,"Material extra",name,2,study,SCI),{mat}));
+addT("vit","Vitaminas","Liposolubles e hidrosolubles: función, fuentes y deficiencia.",["vit"]);
+addT("horm","Glándulas y hormonas","Qué glándula produce cada hormona y qué hace.",["horm"]);
+addT("prot","Proteínas y su función","Estructurales, de transporte, defensa, hormonales y más.",["prot"]);
+addT("farmb","Grupos farmacológicos","Qué hace cada grupo de medicamentos.",["farm"]);
+addT("iny","Vías de inyección","Ángulos y tejido al que llega cada vía.",["iny"]);
+const link=(m,id,mats)=>{MODS[m].topics.find(t=>t.id===id).mat=mats};
+link("bio","eco",["eco"]);link("bio","plan",["hongos"]);link("bio","meta",["nutri"]);link("bio","ing",["tec","apl","mit"]);
+link("pre","farm",["farm"]);link("pre","endo",["horm"]);link("pre","biom",["prot","vit"]);
+const IG="https://www.instagram.com/arthr_mgn?hvrq=NW1sdXJvaGg3cDgx&utm_source=qr";
+/* Se guarda la huella del código, no el código. No es seguridad real: la página se puede inspeccionar. */
+const hash=t=>{let h=2166136261;for(const c of t){h^=c.codePointAt(0);h=Math.imul(h,16777619)}return h>>>0};
+
+/* ---------- utilidades ---------- */
+const app=document.getElementById("app");
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in attrs||{}){const v=attrs[k];if(k.startsWith("on"))e[k]=v;else if(v===false||v==null)continue;else e.setAttribute(k,v===true?"":v)}
+ for(const c of kids.flat())if(c!=null&&c!==false)e.append(c.nodeType?c:document.createTextNode(String(c)));return e}
+function rich(tag,attrs,text){const e=h(tag,attrs);String(text).split("**").forEach((p,i)=>e.append(i%2?h("strong",null,p):document.createTextNode(p)));return e}
+const btn=(label,fn,extra)=>h("button",Object.assign({type:"button",onclick:fn},extra||{}),label);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const norm=s=>String(s).toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+const LET="ABC";
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+
+/* ---------- guardado: base de datos privada del usuario, con respaldo en el navegador ---------- */
+const CODE=1353079191;let unlocked=false;
+let sample=null,col=null,saveError=false;const docs={};let queue=Promise.resolve();
+/* ---------- IA en Netlify: la función /api/claude guarda las credenciales ---------- */
+let enNetlify=false;
+async function pide(prompt,{onText,signal,modelTier}={}){
+ const r=await fetch("/api/claude",{method:"POST",headers:{"content-type":"application/json"},signal,body:JSON.stringify({codigo:ls.get("exani-codigo",""),prompt,revisar:modelTier==="complex"})}).catch(e=>{throw{code:signal?.aborted?"cancelled":"net"}});
+ if(!r.ok)throw{code:r.status===429?"net_rate":r.status===401?"net_code":r.status===402?"net_credits":"net"};
+ const rd=r.body.getReader(),dec=new TextDecoder();let text="";
+ try{for(;;){const{done,value}=await rd.read();if(done)break;const delta=dec.decode(value,{stream:true});text+=delta;onText?.({text,delta})}}
+ catch(e){throw{code:signal?.aborted?"cancelled":"net",text}}
+ return{text}}
+pide.json=async(p,o)=>{const{text}=await pide(p,o);try{return JSON.parse(text.slice(text.indexOf("{"),text.lastIndexOf("}")+1))}catch{throw{code:"invalid_json"}}};
+async function netlifyIA(){if(window.claude?.use||!location.protocol.startsWith("http"))return null;enNetlify=true;
+ try{const r=await fetch("/api/claude");return(await r.json()).ia?pide:null}catch{return null}}
+
+async function init(){
+ /* Versión autónoma: no necesita Claude, Netlify ni una base de datos externa. */
+ sample=async()=>({text:""});
+ Object.assign(docs,ls.get("exani-docs",{}));
+ unlocked=ls.get("exani-acceso",0)===CODE;
+ go("menu");
+}
+function mirror(){ls.set("exani-docs",docs)}
+function write(id,fn){mirror();if(!col)return;queue=queue.then(fn).then(()=>{saveError=false}).catch(()=>{saveError=true})}
+const pending={};
+function save(id,data){data.updated=Date.now();docs[id]=data;if(pending[id]){mirror();return}pending[id]=1;
+ write(id,()=>{delete pending[id];return docs[id]?col.doc(id).set(JSON.parse(JSON.stringify(docs[id]))).then(()=>{if(docs[id]){docs[id].synced=1;mirror()}}):null})}
+function remove(id){delete docs[id];write(id,()=>col.doc(id).delete())}
+const sessions=mod=>Object.values(docs).filter(d=>d.kind==="sesion"&&(!mod||d.mod===mod)).sort((a,b)=>b.updated-a.updated);
+const meta=mod=>docs["meta_"+mod]||{kind:"meta",mod,bag:[],seen:[],fmt:{}};
+
+/* ---------- generación de reactivos ---------- */
+function nextTopics(mod,n,only){const m=meta(mod),out=[];
+ while(out.length<n){if(only){out.push(only);continue}
+  if(!m.bag.length){const b=[];MODS[mod].topics.forEach(t=>{for(let i=0;i<t.weight;i++)b.push(t.id)});m.bag=shuffle(b)}
+  let i=m.bag.findIndex(x=>!out.includes(x));if(i<0)i=0;out.push(m.bag.splice(i,1)[0])}
+ save("meta_"+mod,m);return out}
+const THEMES=["la vida escolar","un hospital","el campo mexicano","la tecnología","el deporte","la cocina","una expedición","un museo","el transporte","una comunidad costera","la música","el medio ambiente","una empresa pequeña","la historia de México","la astronomía","el cine","una familia","el comercio","una biblioteca","la salud pública"];
+function prompt(mod,topicIds){const M=MODS[mod],m=meta(mod);
+ const specs=topicIds.map((id,i)=>{const t=M.topics.find(x=>x.id===id);const k=(m.fmt[id]||0);m.fmt[id]=k+1;
+  return `${i+1}. tema_id "${id}" — ${t.sec}: ${t.name} (${t.study}) Formato: ${t.formats[k%t.formats.length]}. Ambientación sugerida si el formato lo permite: ${shuffle(THEMES)[0]}.`}).join("\n");
+ const mats=[...new Set(topicIds.flatMap(id=>M.topics.find(x=>x.id===id).mat||[]))];
+ const ref=mats.length?`\n\nApuntes del estudiante. Para los temas relacionados, pregunta sobre estos datos (varía de fila cada vez):\n${mats.map(matText).join("\n\n")}`:"";
+ return `Eres elaborador de reactivos para el examen mexicano EXANI-II (Ceneval), módulo "${M.name}". Escribe ${topicIds.length} reactivos NUEVOS y originales, uno por cada especificación:
+${specs}${ref}
+
+Estilo de los simuladores EXANI-II:
+- Español de México, redacción formal y breve. Exactamente 3 opciones; solo una correcta, sin ambigüedad.
+- Instrucciones típicas: "Elija la oración que está escrita correctamente.", "Complete el enunciado con la opción que le dé sentido.", "Complete el enunciado con las grafías correctas.", "Señale la opción que contiene el significado opuesto a la palabra marcada en negritas.", "Un estudiante entrega una reseña a su profesor. ¿Cuál versión resulta apropiada para esta situación comunicativa?", "¿Qué estructura...?", "Relacione...".
+- Las opciones incorrectas deben ser plausibles (error típico del estudiante), paralelas y de longitud parecida. En situaciones comunicativas cada opción es un fragmento de 2 a 4 oraciones.
+- Dificultad de examen de admisión a licenciatura, variando entre media y difícil.
+- Marca negritas solo con **así**. Espacios en blanco con ____ y grafías faltantes con _.
+
+Antes de escribir cada reactivo resuélvelo y verifica: el dato es correcto según la ciencia o la norma vigente de la RAE, la opción marcada es la única correcta, y en ortografía las opciones incorrectas sí tienen error y la correcta no tiene ninguno.
+
+No repitas ni parafrasees estos contenidos ya usados:
+${m.seen.slice(-70).join("; ")||"(ninguno)"}
+
+Responde SOLO con un objeto JSON por línea (${topicIds.length} líneas), sin bloques de código ni texto extra. Usa \\n para saltos de línea dentro de cadenas. Campos:
+{"tema_id":"...","instruccion":"la pregunta o instrucción","texto":"oración, párrafo o columnas sobre las que se pregunta; cadena vacía si no hace falta","opciones":["...","...","..."],"correcta":0,"porque":"por qué la correcta es correcta, con la regla o concepto, 2 a 3 oraciones","descartes":["por qué falla la opción 1","por qué falla la opción 2","por qué falla la opción 3"],"clave":"3 a 8 palabras que resuman lo evaluado"}
+En "descartes" deja "" en la posición de la correcta. Nunca menciones letras ni posiciones de las opciones, porque se mezclan.`}
+function parseQ(line,mod){let q;try{q=JSON.parse(line.trim().replace(/,$/,""))}catch{return null}
+ if(!q||typeof q.instruccion!=="string"||!Array.isArray(q.opciones)||q.opciones.length!==3)return null;
+ const o=q.opciones.map(String);if(o.some(x=>!x.trim())||new Set(o.map(x=>x.trim())).size!==3||![0,1,2].includes(q.correcta))return null;
+ const order=shuffle([0,1,2]);
+ return {tema:String(q.tema_id||""),instr:q.instruccion,texto:String(q.texto||""),ops:order.map(i=>o[i]),ok:order.indexOf(q.correcta),porque:String(q.porque||""),desc:order.map(i=>String(q.descartes?.[i]||"")),clave:String(q.clave||q.instruccion).slice(0,80),elegida:null}}
+const sig=q=>norm(q.instr+" "+q.texto+" "+q.ops.slice().sort().join(" "));
+
+let gen=null,genErr=null;
+function stopGen(){gen?.ctl.abort();gen=null}
+async function fill(s){
+ if(gen||!sample||s.preguntas.length>=s.total)return;
+ if(s.preguntas.filter(q=>q.elegida===null).length>2)return;
+ const n=Math.min(5,s.total-s.preguntas.length),mine=gen={ctl:new AbortController(),id:s.id};genErr=null;
+ const ids=nextTopics(s.mod,n,s.topic),text=prompt(s.mod,ids);
+ const have=new Set(sessions(s.mod).flatMap(x=>x.preguntas.map(sig)));
+ let done=0,added=0;
+ const take=(all,final)=>{const lines=all.split("\n");const upto=final?lines.length:lines.length-1;
+  for(;done<upto;done++){const q=parseQ(lines[done],s.mod);
+   if(!q||have.has(sig(q))||s.preguntas.length>=s.total||!docs[s.id])continue;
+   have.add(sig(q));s.preguntas.push(q);added++;const m=meta(s.mod);m.seen=m.seen.concat(q.clave).slice(-200);save("meta_"+s.mod,m);save(s.id,s);
+   if(view==="quiz"&&cur===s.id&&waiting)draw()}};
+ try{const r=await sample(text,{cache:false,signal:mine.ctl.signal,onText:({text})=>take(text,false)});take(r.text,true);
+  if(!added)genErr={code:"invalid_json"}}
+ catch(e){if(e.text)take(e.text,false);if(e.code!=="cancelled")genErr=e}
+ if(gen===mine){gen=null;if(view==="quiz"&&cur===s.id){if(waiting)draw();else if(!genErr)fill(s)}}
+}
+function errText(e){const c=e?.code;
+ if(c==="net_rate")return "Se pidieron reactivos demasiado seguido. Espera un minuto y vuelve a intentar.";
+ if(c==="net_code")return "El servidor no aceptó el código de acceso. Borra los datos del sitio en tu navegador y vuelve a escribirlo.";
+ if(c==="net_credits")return "Se acabaron los créditos de IA del sitio por ahora. Avisa a @arthr_mgn.";
+ if(c==="rate_limited")return e.reason==="usage_limit"?"Llegaste al límite de uso de tu plan de Claude. Tu sesión quedó guardada; retómala más tarde desde el historial.":"Se pidieron reactivos demasiado seguido. Espera un minuto y vuelve a intentar.";
+ if(c==="not_granted")return "La página no tiene permiso para usar Claude, y lo necesita para escribir los reactivos. Recarga la página y elige Permitir.";
+ if(c==="sampling_disabled"||c==="session_expired")return "Claude no está disponible en esta sesión. Vuelve a iniciar sesión y recarga la página.";
+ return "No se pudo generar el reactivo. Revisa tu conexión y vuelve a intentar."}
+
+/* ---------- vistas ---------- */
+let view="menu",cur=null,arg=null,waiting=false,timer=null,studyMod="ri",lessonCtl=null;
+function stopTimer(){clearTimeout(timer);timer=null}
+function go(v,a){if(!unlocked)v="gate";stopTimer();lessonCtl?.abort();lessonCtl=null;if(v!=="quiz")stopGen();view=v;arg=a;if(v==="quiz")cur=a;draw();window.scrollTo(0,0)}
+function draw(){stopTimer();waiting=false;
+ const mod=view==="quiz"||view==="done"?docs[view==="quiz"?cur:arg]?.mod:(view==="menu"?null:arg);
+ document.documentElement.style.setProperty("--acc",mod&&MODS[mod]?`var(${MODS[mod].color})`:"var(--ri)");
+ app.replaceChildren(...V[view]().filter(Boolean))}
+const nav=()=>h("div",{class:"row"},btn("← Menú principal",()=>go("menu")));
+const warn=()=>saveError?h("div",{class:"note"},"No se está pudiendo guardar en tu cuenta. Por ahora el avance queda solo en este navegador."):null;
+const nosample=()=>sample?null:h("div",{class:"note"},enNetlify?"La generación de reactivos todavía no está activa en este sitio. El temario y el historial sí se pueden consultar.":"Para generar reactivos abre esta página desde claude.ai con tu sesión iniciada. El temario y el historial sí se pueden consultar.");
+function modTabs(sel,to){return h("div",{class:"row"},Object.keys(MODS).map(k=>btn(MODS[k].name,()=>go(to,k),{"aria-pressed":String(k===sel)})))}
+const score=s=>{const a=s.preguntas.filter(q=>q.elegida!==null&&!q.anulada);return {n:a.length,ok:a.filter(q=>q.elegida===q.ok).length,resp:s.preguntas.filter(q=>q.elegida!==null).length}};
+const when=t=>new Date(t).toLocaleString("es-MX",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+const tname=(mod,id)=>MODS[mod].topics.find(t=>t.id===id)?.name||"";
+
+function start(mod,total,topic){const id="s_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+ save(id,{kind:"sesion",id,mod,topic:topic||null,total,status:"incompleto",created:Date.now(),preguntas:[]});genErr=null;go("quiz",id)}
+function resume(id){genErr=null;go("quiz",id)}
+
+const igLink=text=>{const l=h("a",{href:IG,target:"_blank",rel:"noopener"});l.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="vertical-align:-3px;margin-right:5px"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".8"/></svg>';l.append(text);return l};
+function matTable(id){const M=MAT[id];return h("div",{class:"mat"},h("h4",null,M.title),M.note?h("p",{class:"soft"},M.note):null,
+ h("div",{class:"tw"},h("table",null,h("thead",null,h("tr",null,M.cols.map(c=>h("th",null,c)))),h("tbody",null,matRows(id).map(r=>h("tr",null,r.map((c,i)=>rich("td",{"data-l":M.cols[i]},c))))))))}
+const V={
+gate(){const inp=h("input",{id:"codigo",type:"password",autocomplete:"off",autocapitalize:"off",spellcheck:"false",placeholder:"Código de acceso"}),msg=h("p",{class:"err",role:"alert"});
+ const see=btn("Ver",()=>{const show=inp.type==="password";inp.type=show?"text":"password";see.textContent=show?"Ocultar":"Ver"});
+ return [h("form",{class:"card col gate",onsubmit:e=>{e.preventDefault();if(hash(inp.value.trim())===CODE){unlocked=true;ls.set("exani-acceso",CODE);ls.set("exani-codigo",inp.value.trim());go("menu")}else msg.textContent="Ese código no es. Revisa mayúsculas y minúsculas."}},
+  h("h1",null,"Simulador EXANI II"),h("p",null,"Sígueme y mándame mensaje en Instagram para obtener tu código de desbloqueo."),
+  h("p",null,igLink("Ir a @arthr_mgn en Instagram")),h("label",{for:"codigo"},"Escribe el código"),h("div",{class:"row"},inp,see),
+  h("button",{type:"submit",class:"pri"},"Desbloquear"),msg)]},
+menu(){return [h("div",{class:"col"},h("h1",null,"Simulador EXANI II"),h("p",{class:"soft"},"Elige un módulo. Preguntas al azar de un banco, con 3 opciones y explicación.")),
+ warn(),nosample(),
+ h("div",{class:"mods"},Object.keys(MODS).map(k=>{const inc=sessions(k).filter(s=>s.status==="incompleto").length;
+  return h("section",{class:"card mod",style:`--acc:var(${MODS[k].color})`},h("h2",null,MODS[k].name),h("p",{class:"soft"},MODS[k].real),
+   inc?h("p",null,h("span",{class:"tag inc"},inc+(inc>1?" incompletos":" incompleto"))):null,
+   h("div",{class:"row"},btn("Practicar",()=>go("setup",k),{class:"pri"}),btn("Temario",()=>go("study",k)),btn("Historial",()=>go("history",k))))})),
+ h("footer",{class:"col foot"},h("p",null,"¿Tienes material para añadir? Pásamelo a mi Instagram, ",igLink("@arthr_mgn"),", y pondré tu nombre en los créditos."),
+  h("h3",null,"Créditos"),h("p",null,"Página de ",igLink("@arthr_mgn"),"."),h("p",{class:"soft"},"Colaboradores: aquí aparecerán quienes compartan material."))]},
+setup(){const k=arg,inc=sessions(k).find(s=>s.status==="incompleto");
+ return [nav(),h("h1",null,MODS[k].name),
+ inc?h("div",{class:"card col"},h("p",null,`Tienes una práctica incompleta del ${when(inc.updated)}: ${score(inc).resp} de ${inc.total} contestados.`),h("div",{class:"row"},btn("Retomar",()=>resume(inc.id),{class:"pri"}))):null,
+ h("div",{class:"card col"},h("h3",null,"Nueva práctica: ¿cuántos reactivos?"),h("div",{class:"row"},[5,10,15,30].map(n=>btn(n+" reactivos",()=>start(k,n),{disabled:!sample}))),
+  h("p",{class:"soft"},"Los temas se van alternando según su peso en el temario."+(enNetlify?"":" Los reactivos se seleccionan del banco integrado."))),nosample()]},
+quiz(){const s=docs[cur];if(!s)return [nav()];
+ let i=s.preguntas.findIndex(q=>q.elegida===null);if(arg2.show!=null&&arg2.id===cur)i=arg2.show;else if(i<0)i=s.preguntas.length;
+ const answered=score(s).resp;
+ if(i>=s.total){queueMicrotask(()=>go("done",cur));return []}
+ const head=[h("div",{class:"row between"},btn("← Menú principal",()=>{arg2={};go("menu")}),h("span",{class:"soft"},MODS[s.mod].name)),
+  h("div",{class:"dots","aria-label":`Reactivo ${i+1} de ${s.total}`},Array.from({length:s.total},(_,n)=>{const q=s.preguntas[n];return h("i",{class:n===i?"cur":q&&q.elegida!==null&&!q.anulada?(q.elegida===q.ok?"ok":"no"):""})}))];
+ const q=s.preguntas[i];
+ if(!q){waiting=true;
+  const box=genErr||!sample?h("div",{class:"note col"},h("p",null,sample?errText(genErr):"Claude no está disponible en esta vista."),h("div",{class:"row"},btn("Volver a intentar",()=>{genErr=null;draw()},{disabled:!sample})))
+   :h("div",{class:"card col"},h("h3",null,"Escribiendo tu siguiente reactivo…"),h("p",{class:"soft"},enNetlify?"Puede tardar hasta un minuto.":"Seleccionando preguntas del banco integrado…"));
+  if(!genErr)queueMicrotask(()=>fill(s));return [...head,box]}
+ queueMicrotask(()=>{if(!genErr)fill(s)});
+ const done=q.elegida!==null;
+ const card=h("div",{class:"card col"},h("p",{class:"soft"},`Reactivo ${i+1} de ${s.total} · ${tname(s.mod,q.tema)}`),rich("h3",{class:"enun"},q.instr),q.texto?rich("div",{class:"enun texto"},q.texto):null,
+  q.ops.map((o,n)=>h("button",{type:"button",class:"opt"+(done&&n===q.ok?" ok":done&&n===q.elegida?" no":""),disabled:done,onclick:()=>answer(s,i,n)},h("span",{class:"bub"},LET[n]),rich("span",null,o))));
+ return [...head,card,done?feedback(s,i):null,warn()]},
+done(){const s=docs[arg];if(!s)return [nav()];const r=score(s);
+ return [nav(),h("div",{class:"card col"},h("h1",null,`${r.ok} de ${r.n} correctas`),h("p",{class:"soft"},`${MODS[s.mod].name} · ${r.n?Math.round(r.ok/r.n*100):0}%`),
+  h("div",{class:"row"},btn("Otra práctica",()=>go("setup",s.mod),{class:"pri"}),btn("Ver historial",()=>go("history",s.mod)))),review(s)]},
+history(){const k=arg,list=sessions(k);
+ return [nav(),h("h1",null,"Historial"),modTabs(k,"history"),warn(),
+ !list.length?h("div",{class:"card col"},h("p",null,"Aquí aparecerán tus prácticas de "+MODS[k].name+"."),h("div",{class:"row"},btn("Empezar una",()=>go("setup",k),{class:"pri"}))):null,
+ ...list.map(s=>{const r=score(s),inc=s.status==="incompleto";const del=btn("Borrar",()=>{if(del.dataset.ok){remove(s.id);draw()}else{del.dataset.ok=1;del.textContent="Sí, borrar"}});
+  return h("div",{class:"card col"},h("div",{class:"row between"},h("h3",null,when(s.created)+(s.topic?" · "+tname(k,s.topic):"")),h("span",{class:"tag "+(inc?"inc":"com")},inc?"Incompleto":"Completo")),
+   h("p",null,`${r.resp} de ${s.total} contestados · ${r.ok} correctas`),
+   r.resp?h("details",null,h("summary",null,"Revisar respuestas"),review(s)):null,
+   h("div",{class:"row"},inc?btn("Retomar",()=>resume(s.id),{class:"pri"}):null,del))})]},
+study(){const k=arg,M=MODS[k],secs=[...new Set(M.topics.map(t=>t.sec))];
+ return [nav(),h("h1",null,"Temario: "+M.name),modTabs(k,"study"),
+ h("div",{class:"card col"},h("h3",null,"Cómo es"),h("p",null,M.real),h("p",null,k==="ri"?"Preguntan sobre oraciones y fragmentos: cuál está bien escrita, con qué se completa, qué palabra equivale o se opone y qué versión sirve para una situación (reseña, noticia, prólogo).":"Preguntan definiciones, casos cortos, enunciados para completar y columnas para relacionar. Siempre con 3 opciones."),h("p",{class:"soft"},"Temario basado en las guías de Ceneval. Abre un tema y pide la lección; se guarda para que la releas.")),
+ ...secs.flatMap(sec=>[h("h2",null,sec),...M.topics.filter(t=>t.sec===sec).map(t=>topicBox(k,t))])]}
+};
+let arg2={};
+function answer(s,i,n){const q=s.preguntas[i];if(q.elegida!==null)return;q.elegida=n;arg2={id:s.id,show:i,fresh:true};
+ if(score(s).resp>=s.total)s.status="completo";save(s.id,s);draw();document.getElementById("fb")?.scrollIntoView({block:"nearest",behavior:"smooth"})}
+function next(){arg2={};draw();window.scrollTo(0,0)}
+function feedback(s,i){const q=s.preguntas[i],good=q.elegida===q.ok,last=i+1>=s.total;
+ const bar=h("i"),auto=ls.get("exani-auto",true);
+ const pause=()=>{if(timer){stopTimer();bar.style.transition="none";bar.style.width="0"}};
+ const box=h("div",{class:"card col fb"+(good?"":" mal"),id:"fb",role:"status",onclick:e=>{if(e.target.tagName!=="BUTTON")pause()}},
+  h("h3",{class:"b"},good?"Correcto":`Incorrecto. La respuesta es ${LET[q.ok]}`),rich("p",{class:"enun"},q.porque),
+  !good&&q.desc[q.elegida]?rich("p",{class:"enun"},`Tu opción (${LET[q.elegida]}): ${q.desc[q.elegida]}`):null,
+  q.desc.some(Boolean)&&h("details",{ontoggle:pause},h("summary",null,"Por qué no las demás"),h("div",{class:"col"},q.desc.map((d,n)=>n!==q.ok&&d?rich("p",null,`${LET[n]}: ${d}`):null))),
+  checkBox(s,q,pause),
+  h("div",{class:"row between"},btn(last?"Ver resultado":"Siguiente →",next,{class:"pri"}),
+   btn(auto?"Avance automático: sí":"Avance automático: no",()=>{ls.set("exani-auto",!auto);arg2.fresh=!auto;draw()},{"aria-pressed":String(auto)})),
+  auto?h("div",{class:"bar"},bar):null,auto?h("p",{class:"soft"},"Toca la explicación para detener el avance."):null);
+ if(auto&&arg2.fresh){const ms=Math.min(25000,5000+45*(q.porque.length+(good?0:(q.desc[q.elegida]||"").length)));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{bar.style.transition=`width ${ms}ms linear`;bar.style.width="100%"}));
+  queueMicrotask(()=>{timer=setTimeout(next,ms)})}
+ arg2.fresh=false;return box}
+function checkBox(s,q,pause){const out=h("p",{class:"enun"},q.revision||"");
+ const b=((x,f)=>h("span",{hidden:"hidden"}))(0,async()=>{pause();b.disabled=true;out.textContent="Revisando…";
+  try{const r=await sample.json(`Resuelve desde cero y con cuidado este reactivo del EXANI-II. Puede tener errores.\nPregunta: ${q.instr}\n${q.texto}\nOpciones: ${q.ops.map((o,n)=>n+") "+o).join("\n")}\nResponde SOLO JSON: {"correctas":[índices de las opciones correctas, lista vacía si ninguna],"explicacion":"breve, en español, sin mencionar índices"}`,{modelTier:"complex",cache:false});
+   const c=Array.isArray(r.correctas)?r.correctas:null;if(!c)throw {code:"invalid_json"};
+   const same=c.length===1&&c[0]===q.ok;q.anulada=!same;
+   q.revision=(same?"Revisado: la respuesta marcada se sostiene. ":"Revisado: este reactivo es dudoso y ya no cuenta en tu puntaje. ")+String(r.explicacion||"");
+   out.textContent=q.revision;b.hidden=true;save(s.id,s)}
+  catch(e){out.textContent=errText(e);b.disabled=false}},{disabled:!sample,hidden:!!q.revision});
+ return h("div",{class:"col"},h("div",{class:"row"},b),out)}
+function review(s){return h("div",{class:"col"},s.preguntas.filter(q=>q.elegida!==null).map((q,i)=>h("div",{class:"card col"},rich("h3",{class:"enun"},(i+1)+". "+q.instr),q.texto?rich("div",{class:"enun texto"},q.texto):null,
+ q.ops.map((o,n)=>h("div",{class:"opt row"+(n===q.ok?" ok":n===q.elegida?" no":"")},rich("span",null,`${LET[n]}) ${o}${n===q.elegida?"  (tu respuesta)":""}`))),rich("p",{class:"enun"},q.porque),q.revision?h("p",{class:"soft"},q.revision):null)))}
+function renderMd(el,text){el.replaceChildren();let ul=null;for(const raw of text.split("\n")){const l=raw.trim();if(!l){ul=null;continue}
+ let m;if(m=l.match(/^#{1,4}\s+(.*)/)){ul=null;el.append(rich("h4",null,m[1]))}else if(m=l.match(/^(?:[-*•]|\d+\.)\s+(.*)/)){if(!ul){ul=h("ul");el.append(ul)}ul.append(rich("li",null,m[1]))}else{ul=null;el.append(rich("p",null,l))}}}
+function topicBox(k,t){const id="lec_"+k+"_"+t.id,out=h("div",{class:"lesson"}),status=h("p",{class:"soft"});
+ if(docs[id])renderMd(out,docs[id].text);
+ const b=btn(docs[id]?"Explícamelo de nuevo":"Enséñame este tema",async()=>{lessonCtl?.abort();const ctl=lessonCtl=new AbortController();b.disabled=true;status.textContent="Preparando la lección…";
+  try{const r=await sample(`Eres un profesor que prepara a un estudiante mexicano para el EXANI-II, módulo ${MODS[k].name}. Enséñale el tema "${t.name}" (${t.study}). Escribe en español claro, máximo 450 palabras, con estos apartados marcados con ##: Lo esencial; Ejemplos; Cómo lo preguntan; Trampas comunes; Truco para recordarlo. Usa viñetas con -, negritas con **, sin tablas. Verifica que cada dato sea correcto.${(t.mat||[]).length?"\nApóyate en estos apuntes:\n"+t.mat.map(matText).join("\n"):""}`,{signal:ctl.signal,cache:false,onText:({text})=>{status.textContent="";renderMd(out,text)}});
+   renderMd(out,r.text);status.textContent="";save(id,{kind:"leccion",text:r.text})}
+  catch(e){if(e.code!=="cancelled")status.textContent=errText(e);else status.textContent=""}
+  b.disabled=false},{hidden:"hidden",class:"pri"});
+ return h("details",null,h("summary",null,t.name),h("div",{class:"col"},h("p",null,t.study),(t.mat||[]).map(matTable),t.mat&&k==="bio"?h("p",{class:"soft"},"Tablas armadas a partir de apuntes de Sé aceptado en la universidad, CPUNI, un libro de texto y notas propias."):null,h("div",{class:"row"},b,btn("Practicar 5 de este tema",()=>start(k,5,t.id),{disabled:!sample})),status,out))}
+/* ---------- banco fijo ---------- */
+const BANK={ri:[],pre:[],bio:[],sal:[]};
+const addQ=(m,t,i,x,ok,a,b,w)=>BANK[m].push({tema_id:t,instruccion:i,texto:x,opciones:[ok,a,b],correcta:0,porque:w||"La respuesta correcta es: "+ok,descartes:["","",""]});
+const lines=s=>s.trim().split("\n").map(l=>l.split("|"));
+for(const [m,t,q,ok,a,b,w] of lines(`
+sal|hist|Alimentos contaminados; tres días sin molestias y al cuarto hay fiebre y diarrea. ¿Qué fase fueron esos tres días?|Incubación|Latencia|Cronicidad|En infecciones agudas, el tiempo entre exposición y síntomas es incubación.
+sal|hist|Exposición a asbesto y mesotelioma 30 años después. El intervalo sin síntomas es:|Latencia|Incubación|Convalecencia|En enfermedades no infecciosas se llama latencia.
+sal|hist|Una infección se eliminó, pero quedó pérdida auditiva permanente. Esto es:|Secuela|Cronicidad|Latencia|La secuela es el daño que persiste sin enfermedad activa.
+sal|hist|¿Cuál es una acción de prevención primaria?|Promover la planificación familiar|Hacer campañas de detección|Rehabilitar con una prótesis|La primaria actúa antes de que aparezca la enfermedad.
+sal|hist|¿Cuál es una acción de prevención terciaria?|Enseñar a usar una prótesis|Aplicar vacunas|Hacer tamizaje|La terciaria rehabilita y limita la discapacidad.
+sal|tri|Un mosquito transporta el parásito del paludismo. En la cadena epidemiológica es el:|Vector|Reservorio|Huésped susceptible|El vector transporta al agente.
+sal|tri|Vómito y mareo tras exposición a rayos X. El agente es:|Físico|Químico|Biológico|La radiación es un agente físico.
+sal|tri|Agua estancada y falta de drenaje corresponden al factor:|Ambiente|Huésped|Agente|Son condiciones del entorno.
+sal|tri|Capacidad de un agente para producir casos graves:|Virulencia|Infectividad|Inmunogenicidad|La virulencia mide la gravedad.
+sal|term|¿Qué término se refiere al bazo?|Esplénico|Hepático|Vesical|Esplen(o) significa bazo.
+sal|term|Sangrado proveniente del estómago:|Gastrorragia|Enterorragia|Rectorragia|Gastro = estómago.
+sal|dig|¿Qué órgano absorbe principalmente los nutrientes?|Intestino delgado|Estómago|Intestino grueso|Sus vellosidades amplían la absorción.
+sal|dig|¿Qué órgano produce la bilis?|Hígado|Vesícula biliar|Páncreas|La vesícula solo la almacena.
+sal|anat|Plano que divide el cuerpo en superior e inferior:|Transversal|Sagital|Frontal|El transversal es horizontal.
+sal|uro|¿Dónde ocurre normalmente la fecundación?|Trompa uterina|Útero|Vagina|Suele ocurrir en la ampolla de la trompa.
+pre|salud|Según la OMS, la salud es:|Completo bienestar físico, mental y social, y no solo ausencia de enfermedad|Ausencia de signos y síntomas|Equilibrio entre órganos y sistemas
+pre|sig|¿Cuál es un signo?|Fiebre medida con termómetro|Dolor de cabeza|Náusea|El signo se puede observar o medir.
+pre|sig|¿Cuál es un síntoma?|Mareo referido por el paciente|Presión de 150/95|Ictericia visible|El síntoma es subjetivo.
+pre|inm|¿Qué células se diferencian para producir anticuerpos?|Linfocitos B|Linfocitos T citotóxicos|Neutrófilos|Los linfocitos B se vuelven células plasmáticas.
+pre|teg|Una quemadura de primer grado afecta la:|Epidermis|Dermis|Hipodermis|Es superficial.
+pre|nerv|¿Qué división prepara para la huida?|Simpática|Parasimpática|Somática|El simpático activa lucha o huida.
+bio|adn|Insertar un gen en un plásmido para que una bacteria produzca una proteína es:|ADN recombinante|PCR|Electroforesis|Combina ADN de distintos orígenes.
+bio|her|En el grupo AB se expresan ambos antígenos. Es:|Codominancia|Dominancia incompleta|Herencia ligada al sexo|No hay fenotipo intermedio: se ven los dos.
+bio|her|El síndrome de Down por trisomía 21 es una alteración:|Numérica de cromosomas|Puntual de un gen|Ligada al sexo|Hay un cromosoma extra.
+bio|teo|Según la endosimbiosis, las mitocondrias provienen de:|Bacterias incorporadas por otra célula|Pliegues del núcleo|Virus integrados|Por eso tienen ADN propio.
+bio|meta|La respiración aerobia produce:|CO₂, agua y ATP|Glucosa y oxígeno|Lactato y oxígeno|Oxida la glucosa.
+bio|plan|¿Qué estructura permite el intercambio de gases en la hoja?|Estoma|Xilema|Floema|Xilema y floema transportan.
+bio|ani|¿Cómo respira un saltamontes?|Por tráqueas|Por branquias|Por alvéolos|Los insectos usan tráqueas.`))addQ(m,t,q,"",ok,a,b,w);
+for(const [ok,a,b] of lines(`
+exhibir|exibir|ecsibir
+humedecer|umedecer|humedeser
+obtuvo|obtubo|ovtuvo
+amaneció|amanesió|amaneziò
+desilusionó|desilucionó|desiluzionó
+absorber|absorver|abzorber
+exhausto|exausto|exhaústo
+ahuyentar|ahullentar|auyentar
+extraviar|estraviar|extrabiar
+coser un botón|cocer un botón|cozer un botón
+atravesar|atrabesar|atravezar
+extensión|extención|estensión
+decisión|desición|decición
+excepción|excepsión|ecepción
+recoger|recojer|recocher
+dirigir|dirijir|diriguir
+hincapié|incapié|hincapíe
+prohibir|proibir|prohivir
+gallinero|gayinero|gallinerro
+precisión|presisión|precición`))addQ("ri","graf","Elija la opción escrita correctamente.","",ok,a,b,"Se escribe «"+ok+"».");
+for(const [ok,a,b] of lines(`
+río|rio|rió
+científico|cientifico|cientificó
+incluía|incluia|íncluia
+veintidós|veintidos|veintídos
+rápidamente|rapidamente|rapidaménte
+hábilmente|habilmente|hábilménte
+gratuito|gratuíto|grátuito
+canción|cancion|cánción
+también|tambien|támbien
+árboles|arboles|arbóles
+país|pais|páis
+fútbol|futbol|futból`))addQ("ri","acen","Elija la palabra acentuada según la norma.","",ok,a,b,"La grafía acentuada correcta es «"+ok+"».");
+for(const [x,ok,a,b,w] of lines(`
+Estudió mucho; ____, aprobó.|por lo tanto|sin embargo|aunque|Expresa consecuencia.
+Quería ir, ____ estaba enfermo.|pero|así que|además|Expresa contraste.
+No salió ____ llovía.|porque|aunque|por lo tanto|Expresa causa.
+Es caro; ____, es de mala calidad.|además|sin embargo|porque|Añade información.
+____ llovió, hubo partido.|Aunque|Porque|Entonces|Expresa concesión.
+No es un error menor, sino, ____, una falta grave.|más bien|por ejemplo|en cambio|Corrige lo anterior.`))addQ("ri","text","Complete con el conector que da sentido.",x,ok,a,b,w);
+for(const [x,ok,a,b] of lines(`
+El periplo del capitán duró meses.|travesía|naufragio|descanso
+Era consuetudinario reunirse.|habitual|improvisado|extraordinario
+Fue un discurso lacónico.|breve|profuso|sincero
+El automóvil tiene mucha fuerza.|potencia|dirección|estabilidad`))addQ("ri","lex","¿Qué opción significa lo mismo que la palabra destacada en el contexto?",x.replace(/periplo|consuetudinario|lacónico|fuerza/,"**$&**"),ok,a,b);
+/* reactivos a partir de las tablas de apuntes */
+for(const [m,t,id] of [["bio","eco","eco"],["bio","plan","hongos"],["bio","meta","nutri"],["bio","ing","tec"],["bio","ing","apl"],["bio","ing","mit"],["bio","vit","vit"],["bio","horm","horm"],["bio","prot","prot"],["bio","farmb","farm"],["bio","iny","iny"],["pre","farm","farm"],["pre","endo","horm"],["pre","biom","prot"],["pre","biom","vit"],["sal","ries","farm"],["sal","anat","horm"],["sal","ries","iny"]]){
+ const M=MAT[id],R=matRows(id);
+ for(let j=1;j<M.cols.length;j++)for(const r of R){const v=(r[j]||"").replace(/\*\*/g,"");
+  const names=[...new Set(R.map(x=>x[0]))].filter(n=>n!==r[0]);
+  if(v.length<3||R.filter(x=>(x[j]||"").replace(/\*\*/g,"")===v).length>1||v.toLowerCase().includes(r[0].toLowerCase())||names.length<2)continue;
+  const [a,b]=shuffle(names);addQ(m,t,`${M.title}. ¿A qué corresponde este dato de la columna «${M.cols[j]}»? (${M.cols[0]})`,v,r[0],a,b,`${r[0]} — ${M.cols[j]}: ${v}`)}
+}
+/* ampliación: patrones de los simulacros */
+const EL="Elija la oración que está ",PU=EL+"puntuada correctamente.",AC=EL+"acentuada correctamente.",ES=EL+"escrita correctamente.",RE="¿En cuál enunciado se establece una relación correcta entre las palabras?";
+for(const [t,i,ok,a,b,w] of [
+["punt",PU,"Cuando terminó la junta, todos salieron.","Cuando terminó la junta todos, salieron.","Cuando, terminó la junta todos salieron.","La subordinada antepuesta se separa con coma."],
+["punt",PU,"Ana, la nueva gerente, presentará el informe.","Ana la nueva gerente, presentará el informe.","Ana, la nueva gerente presentará el informe.","El inciso va entre dos comas."],
+["punt",PU,"Llevó tres cosas: agua, pan y fruta.","Llevó: tres cosas, agua, pan y fruta.","Llevó tres cosas; agua, pan, y fruta.","Los dos puntos anuncian la enumeración."],
+["punt",PU,"¿Dónde vives? ¿Qué estudias?","¿Dónde vives?. ¿Qué estudias?","¿Dónde vives?, ¿Qué estudias?.","Tras el signo de cierre no va punto."],
+["punt",PU,"Estudió toda la noche; sin embargo, no aprobó.","Estudió toda la noche, sin embargo no aprobó.","Estudió toda la noche sin embargo; no aprobó.","Ante «sin embargo» va punto y coma; después, coma."],
+["punt",PU,"Juan Rulfo (1917-1986) escribió Pedro Páramo.","Juan Rulfo (1917)-(1986) escribió Pedro Páramo.","(Juan Rulfo) 1917-1986 escribió Pedro Páramo.","Las fechas van juntas en el paréntesis."],
+["acen",AC,"El médico pidió que él tomara té.","El medico pidió que el tomara te.","El médico pidio que él tomará te.","Llevan tilde diacrítica «él» y «té»."],
+["acen",AC,"Cuéntame qué pasó en la función.","Cúentame que pasó en la función.","Cuéntame qué paso en la funcion.","«Qué» interrogativo indirecto lleva tilde."],
+["acen",AC,"Hizo hincapié en el período teórico.","Hizo hincapíe en el periódo teórico.","Hizo hincapié en el período teorico.","«Hincapié» y «teórico» llevan tilde."],
+["acen",AC,"La atleta ganó la carrera fácilmente.","La atléta ganó la carrera fácilmente.","La atleta gano la carrera facilmente.","Los adverbios en -mente conservan la tilde del adjetivo."],
+["acen",AC,"Sí, el paquete es para mí.","Si, el paquete es para mí.","Sí, el paquete es para mi.","«Sí» afirmativo y «mí» pronombre llevan tilde."],
+["conc",RE,"El equipo de arquitectos trabaja en el puente.","El equipo de arquitectos están trabajando en el puente.","La equipo de arquitectos trabaja en el puente.","El verbo concuerda con el núcleo «equipo»."],
+["conc",RE,"Laura es una de las periodistas que opinaron a favor.","Laura es uno de los periodistas que opinó a favor.","Laura es una de las periodistas que opinó a favor.","Con «una de las que» el verbo va en plural."],
+["conc",RE,"Compré una sudadera y una gorra negras.","Compré una sudadera y una gorra negros.","Compré una sudadera y una gorra negra ambas.","Dos femeninos piden adjetivo femenino plural."],
+["conc",RE,"Ganó la vigesimoprimera edición.","Ganó la veintiunava edición.","Ganó la veintiún edición.","El ordinal no usa la terminación -avo."],
+["conc",RE,"Se venden dos departamentos.","Se vende dos departamentos.","Se venden un departamento.","En la pasiva refleja el verbo concuerda con el sujeto."],
+["gram","Complete el enunciado: Cuando ____ dijeron que se canceló ____ viaje, ____ se enojó.","les · el · él","le · él · el","les · él · el","«Les» (plural), «el» artículo, «él» pronombre."],
+["lex","Señale la oración con redundancia.","Tiene un lapso de tiempo de cinco días.","La ley entrará en vigor el lunes.","El equipo concluyó el experimento.","«Lapso» ya indica tiempo."],
+["text","¿En qué opción el conector está mal usado?","Tenía buenas reseñas, ya que no entramos.","Cayeron árboles; por lo tanto, hubo tráfico.","No clasificó, a pesar de que entrenó.","«Ya que» indica causa, no consecuencia."],
+["opi","Una revista solicita un artículo de opinión. ¿Qué fragmento es adecuado?","Ampliar las áreas verdes es urgente, pues reducen el calor y mejoran la salud.","El municipio inauguró ayer un parque de dos hectáreas.","Fui al parque y estuvo padrísimo, neta vayan.","Toma postura, argumenta y usa registro formal."],
+["not","Un periódico publicará una noticia. ¿Qué fragmento es adecuado?","Un incendio se registró hoy a las 13:30 en un parque; no hubo heridos.","Qué susto nos llevamos con el incendio, gracias a Dios se apagó.","Los incendios son, a mi parecer, culpa de la indiferencia.","La noticia informa de forma objetiva."],
+["cro","Una revista pide una crónica. ¿Qué fragmento es adecuado?","Al amanecer entramos al bosque; poco después, miles de mariposas levantaron el vuelo.","La mariposa monarca pertenece al orden Lepidoptera.","Se invita al público al festival de octubre.","La crónica narra en orden temporal con mirada del autor."],
+["res","Una revista pide una reseña. ¿Qué fragmento es adecuado?","El montaje destaca por sus actuaciones y por la música en vivo, que sostiene cada escena.","La obra se presenta viernes y sábados a las 20:00.","Medea fue una mujer traicionada por Jasón.","La reseña describe y valora con argumentos."],
+["pro","¿Qué fragmento corresponde a un prólogo?","Los relatos que el lector tiene en sus manos se escribieron a lo largo de diez años.","Ayer se presentó un libro de relatos en la feria.","Mezcle los ingredientes y hornee media hora.","El prólogo presenta la obra al lector."],
+["ens","¿Qué fragmento corresponde a un ensayo académico?","La lectura no solo informa: forma criterio, como muestran sus efectos en el debate público.","Leer está bien chido y todos deberían hacerlo.","La biblioteca abre de lunes a viernes.","Argumenta una postura en registro formal."]])addQ("ri",t,i,"",ok,a,b,w);
+for(const [x,ok,a,b] of lines(`
+El jue_ pidió revisar la do_umentación y la declara_ión.|z, c, c|s, c, s|z, s, c
+La empresa no pare_ía recuperarse del golpe que le infli_ió la crisis.|c, g|s, j|c, j
+El comité tomó la de_i_ión de premiar su desempeño e_celente.|c, s, x|s, c, x|c, c, s
+El profesor frun_ió el ceño, ha_tiado de los intentos de persua_ión.|c, s, s|s, s, c|c, z, s
+La maestra pidió subra_ar los objetivos sin manci_ar el trabajo.|y, ll|ll, y|y, y
+La e_traordinaria pre_isión evitó cualquier compli_ación.|x, c, c|s, s, c|x, s, c
+El ga_o cruzó la va_a del ga_inero.|ll, ll, ll|ll, y, ll|y, ll, y
+Los ad_erbios sir_en para pre_isar.|v, v, c|b, v, s|v, b, c
+Su bondad y _enevolencia ayudaron a su e_éntrico a_uelo.|b, xc, b|v, xc, b|b, sc, v`))addQ("ri","graf","Complete el enunciado con las grafías correctas.",x,ok,a,b,"En orden, las grafías son: "+ok+".");
+/* terminología: raíz o término y su significado */
+const TERM=(m,t,i1,i2,txt)=>{const R=lines(txt);R.forEach(([k,d],n)=>{const o=[R[(n+3)%R.length],R[(n+7)%R.length]];addQ(m,t,i1.replace("#",d),"",k,o[0][0],o[1][0],k+": "+d);addQ(m,t,i2.replace("#",k),"",d,o[0][1],o[1][1],k+": "+d)})};
+const roots=`Histero-|útero
+Masto-|mama
+Ooforo-|ovario
+Nefro-|riñón
+Hepato-|hígado
+Espleno-|bazo
+Gastro-|estómago
+Entero-|intestino
+Colecisto-|vesícula biliar
+Cisto-|vejiga
+Neumo-|pulmón
+Cardio-|corazón
+Flebo-|vena
+Mio-|músculo
+Osteo-|hueso
+Artro-|articulación
+Dermato-|piel
+Encefalo-|encéfalo
+Oftalmo-|ojo
+Oto-|oído
+Rino-|nariz
+Orqui-|testículo`;
+TERM("sal","term","¿Cuál es la raíz médica asociada a: #?","¿A qué órgano o estructura se refiere la raíz «#»?",roots);
+const terms=`Bradicardia|frecuencia cardiaca anormalmente lenta
+Taquicardia|frecuencia cardiaca anormalmente rápida
+Bradipnea|respiración anormalmente lenta
+Disnea|dificultad para respirar
+Oliguria|volumen de orina muy escaso
+Poliuria|volumen de orina excesivo
+Disuria|dolor o dificultad al orinar
+Hematuria|sangre en la orina
+Amenorrea|ausencia de menstruación
+Dismenorrea|menstruación dolorosa
+Cefalea|dolor de cabeza
+Odinofagia|dolor al tragar
+Disfagia|dificultad para tragar
+Mialgia|dolor muscular
+Artralgia|dolor articular
+Epistaxis|sangrado nasal
+Melena|heces negras por sangre digerida
+Hematemesis|vómito con sangre
+Ictericia|coloración amarilla de piel y mucosas
+Cianosis|coloración azulada de la piel
+Pirosis|sensación de ardor o agruras`;
+TERM("pre","sig","¿Qué término médico describe: #?","¿Qué significa el término «#»?",terms);
+TERM("sal","term","Una persona presenta #. ¿Qué término se registra?","En un expediente se lee «#». ¿Qué describe?",terms);
+for(const [m,t,q,ok,a,b,w] of lines(`
+sal|tri|El 95 % de los expuestos se infecta, pero solo 5 % tiene cuadros graves. El agente tiene:|Alta infectividad y baja virulencia|Alta patogenicidad y alta virulencia|Baja infectividad y alta virulencia|Infecta a muchos y agrava a pocos.
+sal|tri|Las heces de un enfermo y la boca de quien ingiere el alimento son:|Puerta de salida y puerta de entrada|Reservorio y vector|Agente y huésped|Por una sale el agente y por otra entra.
+sal|ries|Pasar 10 horas con mala postura y mobiliario inadecuado es un riesgo:|Ergonómico|Biológico|Químico|Depende del diseño del puesto y la postura.
+sal|hist|Una persona susceptible vive donde hay poca vacunación y circula el virus. Está en el periodo:|Prepatogénico|Subclínico|Clínico|Aún no inicia la enfermedad.
+sal|hist|La mastografía en mujeres sin síntomas es prevención:|Secundaria|Primaria|Terciaria|Busca diagnóstico temprano.
+sal|anat|¿Qué término indica cercanía al punto de unión con el tronco?|Proximal|Distal|Medial|Distal es lo contrario.
+sal|anat|La función principal del estroma es:|Dar sostén y vascularización|Realizar la función específica del órgano|Secretar la bilis|La función específica la hace el parénquima.
+sal|ner|El espacio donde se liberan neurotransmisores entre neuronas es la:|Hendidura sináptica|Vaina de mielina|Nodo de Ranvier|Es el espacio de la sinapsis.
+sal|mus|Las proteínas que permiten la contracción muscular son:|Actina y miosina|Queratina y colágeno|Albúmina y fibrina|Sus filamentos se deslizan.
+sal|car|¿Qué célula sanguínea transporta oxígeno?|Eritrocito|Leucocito|Trombocito|Contiene hemoglobina.
+pre|salud|Casos nuevos de dengue registrados en octubre. El indicador es:|Incidencia|Prevalencia|Letalidad|La incidencia cuenta casos nuevos.
+pre|salud|Total de personas con diabetes en una fecha, nuevas y antiguas:|Prevalencia|Incidencia|Natalidad|Cuenta todos los casos existentes.
+pre|org|Cruce Aa × Aa. La probabilidad de un descendiente aa es:|25 %|50 %|75 %|Genotipos: AA, Aa, Aa, aa.
+pre|gen|¿En qué fase se replica el ADN?|Fase S|Fase G1|Fase G2|S significa síntesis.
+pre|memb|Un eritrocito en solución hipertónica:|Pierde agua y se encoge|Gana agua y estalla|No cambia|El agua va hacia donde hay más solutos.
+pre|met|Por cada acetil-CoA, el ciclo de Krebs produce:|3 NADH, 1 FADH₂ y 1 GTP o ATP|2 NADH, 2 FADH₂ y 2 ATP|4 NADH y ningún FADH₂|Son los productos de una vuelta.
+pre|uri|Un diurético de asa como la bumetanida:|Aumenta el volumen de orina|Disminuye el volumen de orina|No cambia la orina|Reduce el gradiente medular y se reabsorbe menos agua.
+pre|micro|La candidiasis es causada por:|Un hongo|Una bacteria|Un protozoario|Candida es una levadura.
+pre|biom|En un periodo, de izquierda a derecha, el radio atómico en general:|Disminuye|Aumenta|No cambia|Crece la carga nuclear efectiva.
+pre|biom|En un grupo, de arriba abajo, la electronegatividad en general:|Disminuye|Aumenta|No cambia|Los electrones quedan más lejos del núcleo.
+pre|card|¿Qué cavidad bombea sangre a la aorta?|Ventrículo izquierdo|Ventrículo derecho|Aurícula izquierda|Inicia la circulación sistémica.
+pre|niv|La posición anatómica incluye:|De pie, con las palmas hacia adelante|Acostado boca arriba|Sentado con las palmas hacia atrás|Es la referencia anatómica.`))addQ(m,t,q,"",ok,a,b,w);
+fill=async function(s){await 0;
+ if(s.preguntas.length>=s.total||!docs[s.id])return;
+ let pool=BANK[s.mod].filter(q=>!s.topic||q.tema_id===s.topic);if(!pool.length)pool=BANK[s.mod];
+ const key=q=>q.instruccion+q.texto+q.opciones[0],m=meta(s.mod);let fresh=pool.filter(q=>!m.seen.includes(key(q)));
+ if(fresh.length<s.total){m.seen=[];fresh=pool}
+ for(const q of shuffle(fresh)){if(s.preguntas.length>=s.total)break;const p=parseQ(JSON.stringify(q),s.mod);if(p){s.preguntas.push(p);m.seen.push(key(q))}}
+ save("meta_"+s.mod,m);save(s.id,s);if(view==="quiz"&&cur===s.id&&waiting)draw()};
+init();
+</script>
